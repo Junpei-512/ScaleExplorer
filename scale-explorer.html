@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scale Explorer — スケール探索ツール</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f0f4f8; --surface: #ffffff; --surface2: #f8fafc;
+      --border: #e2e8f0; --border2: #cbd5e1;
+      --text: #0f172a; --text2: #475569; --text3: #94a3b8;
+      --blue: #4F8EF7; --blue-d: #2563EB;
+      --teal: #2DD4A0; --teal-d: #059669;
+      --purple: #8B5CF6; --amber: #F59E0B; --coral: #F87171;
+      --r: 12px; --rs: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);
+    }
+    body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; font-size:14px; line-height:1.6; }
+    button { font-family:inherit; cursor:pointer; border:none; background:none; }
+    .app { min-height:100vh; display:flex; flex-direction:column; }
+    .app-header { background:var(--surface); border-bottom:1px solid var(--border); padding:1.1rem 2rem; }
+    .header-inner { max-width:1200px; margin:0 auto; display:flex; align-items:baseline; gap:1.5rem; flex-wrap:wrap; }
+    .app-title { font-family:'DM Serif Display',serif; font-size:2rem; line-height:1; display:flex; align-items:baseline; gap:.4rem; }
+    .title-main { color:var(--blue-d); } .title-sub { color:var(--text2); font-size:1.5rem; }
+    .app-desc { font-size:13px; color:var(--text3); font-style:italic; }
+    .app-main { flex:1; max-width:1200px; margin:0 auto; width:100%; padding:1.5rem 2rem; display:grid; grid-template-columns:380px 1fr; gap:1.5rem; align-items:start; }
+    @media(max-width:900px){ .app-main { grid-template-columns:1fr; padding:1rem; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:1rem 1.1rem; margin-bottom:.75rem; box-shadow:var(--shadow); }
+    .panel-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:.6rem; }
+    .panel-title { font-size:11px; font-weight:500; letter-spacing:.08em; text-transform:uppercase; color:var(--text3); }
+    .note-grid { display:grid; grid-template-columns:repeat(12,1fr); gap:3px; }
+    .note-btn { padding:5px 2px; border-radius:var(--rs); font-size:11px; font-weight:500; border:1px solid var(--border); background:var(--surface2); color:var(--text2); transition:all .12s; text-align:center; }
+    .note-btn:hover { border-color:var(--blue); color:var(--blue-d); }
+    .root-btn.active { background:var(--blue); color:#fff; border-color:var(--blue-d); }
+    .filter-btn.active { background:var(--teal); color:#fff; border-color:var(--teal-d); }
+    .flat-toggle { display:flex; border:1px solid var(--border); border-radius:var(--rs); overflow:hidden; }
+    .toggle-btn { padding:3px 10px; font-size:12px; color:var(--text2); background:transparent; transition:all .12s; }
+    .toggle-btn.active { background:var(--blue-d); color:#fff; }
+    .clear-btn { font-size:11px; padding:2px 8px; border-radius:20px; border:1px solid var(--border2); color:var(--text3); background:var(--surface2); transition:all .12s; }
+    .clear-btn:hover { border-color:var(--coral); color:var(--coral); }
+    .note-hint { margin-top:6px; font-size:11px; color:var(--teal-d); font-style:italic; }
+    .filter-group { margin-bottom:.6rem; }
+    .filter-label { display:block; font-size:10px; font-weight:500; letter-spacing:.07em; text-transform:uppercase; color:var(--text3); margin-bottom:4px; }
+    .filter-pills { display:flex; flex-wrap:wrap; gap:4px; }
+    .pill { font-size:11px; padding:3px 9px; border-radius:20px; border:1px solid var(--border); background:var(--surface2); color:var(--text2); transition:all .12s; }
+    .region-pill.active { background:#EDE9FE; color:#5B21B6; border-color:var(--purple); }
+    .mood-pill.active { background:#FEF3C7; color:#92400E; border-color:var(--amber); }
+    .match-header { display:flex; align-items:center; justify-content:space-between; padding:0 .25rem; margin-bottom:.5rem; }
+    .match-label { font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.07em; }
+    .match-count { font-family:'DM Serif Display',serif; font-size:1.4rem; color:var(--blue-d); line-height:1; }
+    .scale-list { display:flex; flex-direction:column; gap:5px; }
+    .no-result { text-align:center; padding:2rem 1rem; color:var(--text3); font-style:italic; background:var(--surface); border-radius:var(--r); border:1px solid var(--border); }
+    .scale-card { width:100%; text-align:left; background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:9px 11px; cursor:pointer; transition:all .15s; box-shadow:var(--shadow); }
+    .scale-card:hover { border-color:var(--blue); transform:translateY(-1px); box-shadow:0 4px 12px rgba(79,142,247,.12); }
+    .scale-card.active { border-color:var(--blue-d); border-width:1.5px; box-shadow:0 0 0 3px rgba(79,142,247,.15); }
+    .scale-card-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px; }
+    .scale-name { font-size:13px; font-weight:500; color:var(--text); }
+    .scale-en { font-size:10px; color:var(--text3); font-style:italic; margin-top:1px; }
+    .scale-mood { font-size:11px; color:var(--text2); margin-bottom:6px; }
+    .scale-meta { display:flex; flex-direction:column; align-items:flex-end; gap:2px; flex-shrink:0; margin-left:8px; }
+    .region-tag { font-size:10px; padding:1px 6px; border-radius:20px; background:#EDE9FE; color:#5B21B6; }
+    .note-count { font-size:10px; color:var(--text3); }
+    .scale-notes { display:flex; flex-wrap:wrap; gap:3px; }
+    .note-pip { font-size:11px; padding:1px 6px; border-radius:20px; background:#EFF6FF; color:#1D4ED8; }
+    .note-pip.root { background:var(--blue-d); color:#fff; font-weight:500; }
+    .right-panel { position:sticky; top:1.5rem; }
+    .detail-empty { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:4rem 2rem; text-align:center; color:var(--text3); box-shadow:var(--shadow); }
+    .empty-icon { font-size:3rem; margin-bottom:1rem; opacity:.3; }
+    .scale-detail { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:1.25rem 1.4rem; box-shadow:var(--shadow); }
+    .detail-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:.75rem; }
+    .detail-title { font-family:'DM Serif Display',serif; font-size:1.6rem; color:var(--text); line-height:1.1; }
+    .detail-en { font-size:12px; color:var(--text3); font-style:italic; margin-top:3px; }
+    .close-btn { font-size:14px; color:var(--text3); padding:4px 8px; border-radius:var(--rs); border:1px solid var(--border); transition:all .12s; }
+    .close-btn:hover { background:var(--surface2); color:var(--text); }
+    .detail-tags { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:.75rem; }
+    .tag { font-size:11px; padding:2px 8px; border-radius:20px; font-weight:500; }
+    .tag.region { background:#EDE9FE; color:#5B21B6; } .tag.mood { background:#FEF3C7; color:#92400E; } .tag.notes { background:#ECFDF5; color:#065F46; }
+    .detail-desc { font-size:13px; color:var(--text2); line-height:1.7; margin-bottom:1rem; padding-bottom:1rem; border-bottom:1px solid var(--border); }
+    .detail-section { margin-bottom:1rem; }
+    .section-title { font-size:11px; font-weight:500; text-transform:uppercase; letter-spacing:.07em; color:var(--text3); margin-bottom:.5rem; }
+    .piano-wrap { overflow-x:auto; }
+    .degree-grid { display:flex; flex-wrap:wrap; gap:5px; }
+    .degree-btn { display:flex; flex-direction:column; align-items:center; padding:6px 10px; border-radius:var(--rs); border:1px solid var(--border); background:var(--surface2); transition:all .12s; min-width:44px; }
+    .degree-btn:hover { border-color:var(--teal); background:#ECFDF5; }
+    .degree-btn.root { border-color:var(--blue-d); background:#EFF6FF; }
+    .degree-label { font-size:10px; color:var(--text3); } .degree-note { font-size:14px; font-weight:500; color:var(--text); }
+    .degree-btn.root .degree-note { color:var(--blue-d); }
+    .interval-row { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+    .interval-item { display:flex; align-items:center; gap:2px; }
+    .interval-num { font-size:13px; font-weight:500; padding:3px 7px; background:#EFF6FF; color:var(--blue-d); border-radius:6px; }
+    .interval-arrow { font-size:11px; color:var(--text3); }
+    .interval-item:last-child .interval-arrow { display:none; }
+    .play-controls { display:flex; gap:6px; margin-bottom:1rem; flex-wrap:wrap; }
+    .play-btn { padding:7px 16px; border-radius:var(--rs); font-size:13px; font-weight:500; border:1px solid; transition:all .12s; }
+    .play-btn:active { transform:scale(.97); }
+    .play-btn.ascending { background:#ECFDF5; color:#065F46; border-color:#6EE7B7; }
+    .play-btn.descending { background:#EFF6FF; color:#1D4ED8; border-color:#BFDBFE; }
+    .play-btn.chord { background:#FEF3C7; color:#92400E; border-color:#FCD34D; }
+    .play-btn.ascending:hover { background:var(--teal); color:#fff; border-color:var(--teal-d); }
+    .play-btn.descending:hover { background:var(--blue); color:#fff; border-color:var(--blue-d); }
+    .play-btn.chord:hover { background:var(--amber); color:#fff; border-color:#D97706; }
+    .circle-wrap { display:flex; justify-content:center; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useCallback, useMemo, useRef } = React;
+
+// ── Data ──────────────────────────────────────────────────────
+const ALL_SCALES = [
+  { name:"メジャー（長音階）",      enName:"Major / Ionian",          intervals:[2,2,1,2,2,2,1],     region:"西洋",      mood:"明るい・安定",         desc:"西洋音楽の基本。明るく開放的な響き。ポップスからクラシックまで最も広く使われる音階。" },
+  { name:"ナチュラルマイナー",      enName:"Natural Minor / Aeolian",  intervals:[2,1,2,2,1,2,2],     region:"西洋",      mood:"暗い・哀愁",           desc:"長調に対応する短調。暗く哀愁のある響き。ロック・クラシックで多用される。" },
+  { name:"ハーモニックマイナー",    enName:"Harmonic Minor",           intervals:[2,1,2,2,1,3,1],     region:"西洋",      mood:"劇的・エキゾチック",    desc:"自然短音階の第7音を半音上げたスケール。増2度が特徴的な異国情緒を生む。" },
+  { name:"メロディックマイナー",    enName:"Melodic Minor",            intervals:[2,1,2,2,2,2,1],     region:"西洋",      mood:"洗練・ジャズ",         desc:"上行形のメロディックマイナー。ジャズで広く使われる洗練された音階。" },
+  { name:"ペンタトニックメジャー",  enName:"Major Pentatonic",         intervals:[2,2,3,2,3],          region:"世界共通",   mood:"明るい・シンプル",      desc:"5音スケール。世界中の民族音楽に存在する普遍的な音階。" },
+  { name:"ペンタトニックマイナー",  enName:"Minor Pentatonic",         intervals:[3,2,2,3,2],          region:"世界共通",   mood:"ブルージー・渋い",      desc:"ロック・ブルース・R&Bのギターソロで定番。シンプルながら深い表現力を持つ。" },
+  { name:"ブルーススケール",        enName:"Blues Scale",              intervals:[3,2,1,1,3,2],        region:"アメリカ",   mood:"グルーヴ・泥臭い",      desc:"ペンタトニックマイナーにブルーノート（♭5）を加えた6音スケール。" },
+  { name:"ドリアン",               enName:"Dorian",                   intervals:[2,1,2,2,2,1,2],     region:"西洋",      mood:"明るいマイナー・ジャズ", desc:"自然短音階の第6音を半音上げた教会旋法。明るさを持つマイナーモード。" },
+  { name:"フリジアン",             enName:"Phrygian",                 intervals:[1,2,2,2,1,2,2],     region:"スペイン",   mood:"緊張・エキゾチック",    desc:"第2音が半音低い教会旋法。フラメンコに特有のスペイン的な響き。" },
+  { name:"リディアン",             enName:"Lydian",                   intervals:[2,2,2,1,2,2,1],     region:"西洋",      mood:"浮遊・夢幻",            desc:"増4度を含む教会旋法。映画音楽の幻想的なシーンでよく使われる。" },
+  { name:"ミクソリディアン",       enName:"Mixolydian",               intervals:[2,2,1,2,2,1,2],     region:"西洋",      mood:"ロック・ブルージー",    desc:"長音階の第7音を半音下げた教会旋法。ロックのリフによく使われる。" },
+  { name:"ロクリアン",             enName:"Locrian",                  intervals:[1,2,2,1,2,2,2],     region:"西洋",      mood:"不安定・緊張",          desc:"7つの教会旋法のうち最も不安定。減5度を含む難解なモード。" },
+  { name:"ホールトーン",           enName:"Whole Tone",               intervals:[2,2,2,2,2,2],        region:"西洋",      mood:"浮遊・幻想的",          desc:"すべての音程が全音の対称的なスケール。ドビュッシーが好んで使用。" },
+  { name:"ディミニッシュ",         enName:"Diminished",               intervals:[2,1,2,1,2,1,2,1],   region:"西洋",      mood:"緊張・不安",            desc:"全音と半音が交互に並ぶ対称的な8音スケール。" },
+  { name:"オーグメンテッド",       enName:"Augmented",                intervals:[3,1,3,1,3,1],        region:"西洋",      mood:"神秘・不安定",          desc:"短3度と半音が交互に並ぶ6音スケール。独特の浮遊感。" },
+  { name:"琉球音階",              enName:"Ryukyu Scale",             intervals:[4,1,2,4,1],          region:"日本",      mood:"沖縄・南国",            desc:"沖縄・琉球音楽に特有の5音音階。三線の代表的な音階。" },
+  { name:"平調子（ひらじょうし）", enName:"Hirajoshi",                intervals:[2,1,4,1,4],          region:"日本",      mood:"侘び・さび・和風",      desc:"箏の調弦から生まれた5音音階。静寂と侘び寂びの響き。ジャズにも応用される。" },
+  { name:"都節（みやこぶし）",     enName:"Miyako-Bushi",             intervals:[1,3,2,1,3],          region:"日本",      mood:"和風・哀愁",            desc:"日本の伝統音楽に広く使われる5音音階。哀愁ある和の響き。" },
+  { name:"ヨナ抜き長音階",        enName:"Yonanuki Major",           intervals:[2,2,3,2,3],          region:"日本",      mood:"日本的・懐かしい",      desc:"メジャースケールから第4・7音を抜いた5音音階。演歌・歌謡曲の基本。" },
+  { name:"フリジアン・ドミナント", enName:"Phrygian Dominant",        intervals:[1,3,1,2,1,2,2],     region:"中東",      mood:"フラメンコ・中東",      desc:"ハーモニックマイナーの第5音から始まるモード。中東・フラメンコの代表的音階。" },
+  { name:"ヒジャーズ",            enName:"Hijaz",                    intervals:[1,3,1,2,1,3,1],     region:"中東",      mood:"アラビア・神秘",        desc:"アラビア音楽の代表的な音階。増2度を2つ含む独特の響き。" },
+  { name:"ハンガリアンマイナー",   enName:"Hungarian Minor",          intervals:[2,1,3,1,1,3,1],     region:"東欧",      mood:"ジプシー・劇的",        desc:"ハンガリーのジプシー音楽に由来。増2度を2つ含む劇的な音階。" },
+  { name:"ジプシー長音階",        enName:"Gypsy Major",              intervals:[1,3,1,2,1,3,1],     region:"東欧",      mood:"ジプシー・情熱",        desc:"ロマ（ジプシー）音楽に特徴的な長音階変形。激しい情熱を持つ。" },
+  { name:"スレンドロ",            enName:"Slendro",                  intervals:[2,3,2,2,3],          region:"東南アジア", mood:"瞑想・南国",            desc:"ジャワのガムラン音楽の音階。均等な5音で構成される。" },
+  { name:"ペロッグ",             enName:"Pelog",                    intervals:[1,2,4,1,4],          region:"東南アジア", mood:"瞑想・神秘",            desc:"バリ・ジャワのガムランで使われる代表的な5音形の音階。" },
+];
+
+const NOTE_SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const NOTE_FLAT  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const WHITE_ORDER = [0,2,4,5,7,9,11];
+const BLACK_OFFSET = [1,3,null,6,8,10,null];
+const FIFTHS = [0,7,2,9,4,11,6,1,8,3,10,5];
+const ROOT_HZ = {0:261.63,1:277.18,2:293.66,3:311.13,4:329.63,5:349.23,6:369.99,7:392.00,8:415.30,9:440.00,10:466.16,11:493.88};
+const REGIONS = ["すべて",...new Set(ALL_SCALES.map(s=>s.region))];
+const MOODS   = ["すべて","明るい","暗い","ジャズ","エキゾチック","和風","中東","緊張","浮遊","グルーヴ","ジプシー","瞑想"];
+
+function semis(intervals) {
+  const s=[0]; let c=0;
+  for(const iv of intervals){c+=iv;s.push(c);}
+  return s;
+}
+function nn(n,flat){ return (flat?NOTE_FLAT:NOTE_SHARP)[n%12]; }
+
+// ── Audio ─────────────────────────────────────────────────────
+function useAudio(){
+  const ref=useRef(null);
+  function ac(){
+    if(!ref.current) ref.current=new(window.AudioContext||window.webkitAudioContext)();
+    if(ref.current.state==='suspended') ref.current.resume();
+    return ref.current;
+  }
+  function tone(freq,t,dur){
+    const ctx=ac(),o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='triangle';o.frequency.value=freq;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+.05);
+  }
+  return {
+    playScale:  (sv,r)=>{const c=ac(),hz=ROOT_HZ[r];sv.forEach((s,i)=>tone(hz*Math.pow(2,s/12),c.currentTime+i*.22,.32));},
+    playDescend:(sv,r)=>{const c=ac(),hz=ROOT_HZ[r];[...sv].reverse().forEach((s,i)=>tone(hz*Math.pow(2,s/12),c.currentTime+i*.22,.32));},
+    playChord:  (sv,r)=>{const c=ac(),hz=ROOT_HZ[r];[0,2,4].forEach((d,i)=>{if(sv[d]!=null)tone(hz*Math.pow(2,sv[d]/12),c.currentTime+i*.04,1.4);});},
+    playNote:   (s,r)=>{const c=ac();tone(ROOT_HZ[r]*Math.pow(2,s/12),c.currentTime,.45);},
+  };
+}
+
+// ── Piano ─────────────────────────────────────────────────────
+function Piano({active,root,onNote}){
+  const KW=30,KH=78,BW=19,BH=49;
+  const whites=[];
+  for(let o=0;o<2;o++) WHITE_ORDER.forEach(n=>whites.push({n:n+o*12,pc:n}));
+  const bmap={};let wi=0;
+  for(let o=0;o<2;o++){
+    BLACK_OFFSET.forEach((bpc,i)=>{
+      if(bpc!==null) bmap[bpc+o*12]=(wi+1)*KW-BW/2;
+      if(i<WHITE_ORDER.length) wi++;
+    });
+  }
+  const W=whites.length*KW;
+  return (
+    <div className="piano-wrap">
+      <svg viewBox={`0 0 ${W} ${KH+13}`} style={{width:'100%',display:'block'}}>
+        {whites.map((w,i)=>{
+          const isRoot=w.pc===root%12,isOn=active.includes(w.pc);
+          return <rect key={i} x={i*KW+1} y={1} width={KW-2} height={KH} rx={4}
+            fill={isRoot?'#4F8EF7':isOn?'#2DD4A0':'#fff'}
+            stroke={isOn||isRoot?'transparent':'#e2e8f0'} strokeWidth={.5}
+            style={{cursor:onNote?'pointer':'default'}} onClick={()=>onNote&&onNote(w.pc)}/>;
+        })}
+        {Object.entries(bmap).map(([m,x])=>{
+          const pc=parseInt(m)%12,isRoot=pc===root%12,isOn=active.includes(pc);
+          return <rect key={m} x={x} y={1} width={BW} height={BH} rx={3}
+            fill={isRoot?'#2563EB':isOn?'#059669':'#1e293b'}
+            style={{cursor:onNote?'pointer':'default'}} onClick={()=>onNote&&onNote(pc)}/>;
+        })}
+        {whites.map((w,i)=>{
+          const isRoot=w.pc===root%12,isOn=active.includes(w.pc);
+          if(!isOn&&!isRoot) return null;
+          return <text key={'t'+i} x={i*KW+KW/2} y={KH+10} textAnchor="middle"
+            fontSize={9} fontWeight={500} fill={isRoot?'#2563EB':'#059669'}>{NOTE_SHARP[w.pc]}</text>;
+        })}
+      </svg>
+    </div>
+  );
+}
+
+// ── Circle of Fifths ─────────────────────────────────────────
+function CircleOfFifths({active,root}){
+  const CX=120,CY=120,R=90,r=22;
+  const pts=active.filter(n=>FIFTHS.includes(n)).map(n=>{
+    const i=FIFTHS.indexOf(n),a=(i/12)*Math.PI*2-Math.PI/2;
+    return `${CX+R*Math.cos(a)},${CY+R*Math.sin(a)}`;
+  }).join(' ');
+  return (
+    <div className="circle-wrap">
+      <svg viewBox="0 0 240 240" style={{width:'100%',maxWidth:240}}>
+        <circle cx={CX} cy={CY} r={R+r+4} fill="#f8fafc" stroke="#e2e8f0" strokeWidth={.5}/>
+        {active.length>2&&pts&&<polygon points={pts} fill="rgba(45,212,160,.12)" stroke="#2DD4A0" strokeWidth={1.5} fillRule="evenodd"/>}
+        {FIFTHS.map((n,i)=>{
+          const a=(i/12)*Math.PI*2-Math.PI/2,x=CX+R*Math.cos(a),y=CY+R*Math.sin(a);
+          const isRoot=n===root%12,isOn=active.includes(n);
+          return (
+            <g key={i}>
+              <circle cx={x} cy={y} r={r} fill={isRoot?'#4F8EF7':isOn?'#2DD4A0':'#fff'}
+                stroke={isRoot?'#2563EB':isOn?'#059669':'#e2e8f0'} strokeWidth={isOn||isRoot?2:.5}/>
+              <text x={x} y={y+.5} textAnchor="middle" dominantBaseline="middle" fontSize={12}
+                fontWeight={isOn||isRoot?600:400} fill={isRoot||isOn?'#fff':'#64748b'}>{NOTE_SHARP[n]}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+// ── ScaleCard ─────────────────────────────────────────────────
+function ScaleCard({scale,root,flat,active,onClick}){
+  const notes=semis(scale.intervals).map(v=>(v+root)%12);
+  return (
+    <button className={`scale-card ${active?'active':''}`} onClick={onClick}>
+      <div className="scale-card-top">
+        <div>
+          <div className="scale-name">{scale.name}</div>
+          <div className="scale-en">{scale.enName}</div>
+        </div>
+        <div className="scale-meta">
+          <span className="region-tag">{scale.region}</span>
+          <span className="note-count">{scale.intervals.length}音</span>
+        </div>
+      </div>
+      <div className="scale-mood">{scale.mood}</div>
+      <div className="scale-notes">
+        {notes.map((n,i)=><span key={i} className={`note-pip ${n===root%12?'root':''}`}>{nn(n,flat)}</span>)}
+      </div>
+    </button>
+  );
+}
+
+// ── ScaleDetail ───────────────────────────────────────────────
+function ScaleDetail({scale,root,flat,active,audio,onClose}){
+  const sv=semis(scale.intervals);
+  const DEGS=["Ⅰ","Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ","Ⅷ","Ⅸ"];
+  return (
+    <div className="scale-detail">
+      <div className="detail-header">
+        <div>
+          <h2 className="detail-title">{nn(root,flat)} {scale.name}</h2>
+          <p className="detail-en">{nn(root,flat)} {scale.enName}</p>
+        </div>
+        <button className="close-btn" onClick={onClose}>✕</button>
+      </div>
+      <div className="detail-tags">
+        <span className="tag region">{scale.region}</span>
+        <span className="tag mood">{scale.mood}</span>
+        <span className="tag notes">{scale.intervals.length}音スケール</span>
+      </div>
+      <p className="detail-desc">{scale.desc}</p>
+      <div className="detail-section">
+        <h3 className="section-title">鍵盤</h3>
+        <Piano active={active} root={root} onNote={pc=>audio.playNote((pc-root+12)%12,root)}/>
+      </div>
+      <div className="detail-section">
+        <h3 className="section-title">音階の音</h3>
+        <div className="degree-grid">
+          {active.map((n,i)=>(
+            <button key={i} className={`degree-btn ${n===root%12?'root':''}`}
+              onClick={()=>audio.playNote((n-root+12)%12,root)}>
+              <span className="degree-label">{DEGS[i]||''}</span>
+              <span className="degree-note">{nn(n,flat)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="detail-section">
+        <h3 className="section-title">音程列（半音数）</h3>
+        <div className="interval-row">
+          {scale.intervals.map((iv,i)=>(
+            <div key={i} className="interval-item">
+              <span className="interval-num">{iv}</span>
+              <span className="interval-arrow">→</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="play-controls">
+        <button className="play-btn ascending"  onClick={()=>audio.playScale(sv,root)}>▶ 上昇</button>
+        <button className="play-btn descending" onClick={()=>audio.playDescend(sv,root)}>▼ 下降</button>
+        <button className="play-btn chord"      onClick={()=>audio.playChord(sv,root)}>♪ 和音</button>
+      </div>
+      <div className="detail-section">
+        <h3 className="section-title">サークルオブフィフス</h3>
+        <CircleOfFifths active={active} root={root}/>
+      </div>
+    </div>
+  );
+}
+
+// ── App ───────────────────────────────────────────────────────
+function App(){
+  const [root,setRoot]=useState(0);
+  const [flat,setFlat]=useState(false);
+  const [sel,setSel]=useState(new Set());
+  const [region,setRegion]=useState('すべて');
+  const [mood,setMood]=useState('すべて');
+  const [picked,setPicked]=useState(null);
+  const audio=useAudio();
+
+  const toggle=useCallback(n=>setSel(p=>{const s=new Set(p);s.has(n)?s.delete(n):s.add(n);return s;}),[]);
+
+  const matched=useMemo(()=>ALL_SCALES.filter(sc=>{
+    if(region!=='すべて'&&sc.region!==region) return false;
+    if(mood!=='すべて'&&!sc.mood.includes(mood)) return false;
+    if(sel.size===0) return true;
+    const notes=semis(sc.intervals).map(v=>(v+root)%12);
+    return [...sel].every(n=>notes.includes(n));
+  }),[sel,root,region,mood]);
+
+  const activeNotes=useMemo(()=>picked?semis(picked.intervals).map(v=>(v+root)%12):[],[picked,root]);
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <div className="header-inner">
+          <h1 className="app-title"><span className="title-main">Scale</span><span className="title-sub">Explorer</span></h1>
+          <p className="app-desc">音を選ぶだけで、世界中のスケールを発見する</p>
+        </div>
+      </header>
+      <main className="app-main">
+        <div className="left-panel">
+          <div className="panel">
+            <div className="panel-header">
+              <h2 className="panel-title">ルート音</h2>
+              <div className="flat-toggle">
+                <button className={`toggle-btn ${!flat?'active':''}`} onClick={()=>setFlat(false)}>♯</button>
+                <button className={`toggle-btn ${flat?'active':''}`} onClick={()=>setFlat(true)}>♭</button>
+              </div>
+            </div>
+            <div className="note-grid">
+              {NOTE_SHARP.map((_,i)=>(
+                <button key={i} className={`note-btn root-btn ${root===i?'active':''}`} onClick={()=>setRoot(i)}>{nn(i,flat)}</button>
+              ))}
+            </div>
+            <div className="panel-header" style={{marginTop:'1rem'}}>
+              <h2 className="panel-title">含めたい音を選ぶ</h2>
+              {sel.size>0&&<button className="clear-btn" onClick={()=>setSel(new Set())}>クリア</button>}
+            </div>
+            <div className="note-grid">
+              {NOTE_SHARP.map((_,i)=>(
+                <button key={i} className={`note-btn filter-btn ${sel.has(i)?'active':''}`} onClick={()=>toggle(i)}>{nn(i,flat)}</button>
+              ))}
+            </div>
+            {sel.size>0&&<p className="note-hint">{sel.size}音選択中 — この音を含むスケールを表示</p>}
+          </div>
+
+          <div className="panel filter-bar">
+            <div className="filter-group">
+              <span className="filter-label">地域</span>
+              <div className="filter-pills">
+                {REGIONS.map(r=><button key={r} className={`pill region-pill ${region===r?'active':''}`} onClick={()=>setRegion(r)}>{r}</button>)}
+              </div>
+            </div>
+            <div className="filter-group">
+              <span className="filter-label">ムード</span>
+              <div className="filter-pills">
+                {MOODS.map(m=><button key={m} className={`pill mood-pill ${mood===m?'active':''}`} onClick={()=>setMood(m)}>{m}</button>)}
+              </div>
+            </div>
+          </div>
+
+          <div className="match-header">
+            <span className="match-label">マッチしたスケール</span>
+            <span className="match-count">{matched.length}</span>
+          </div>
+          <div className="scale-list">
+            {matched.length===0
+              ? <div className="no-result">条件に合うスケールがありません</div>
+              : matched.map((sc,i)=>(
+                <ScaleCard key={i} scale={sc} root={root} flat={flat}
+                  active={picked===sc} onClick={()=>setPicked(p=>p===sc?null:sc)}/>
+              ))}
+          </div>
+        </div>
+
+        <div className="right-panel">
+          {picked
+            ? <ScaleDetail scale={picked} root={root} flat={flat} active={activeNotes} audio={audio} onClose={()=>setPicked(null)}/>
+            : <div className="detail-empty">
+                <div className="empty-icon">♩</div>
+                <p>左のリストからスケールを選ぶと<br/>詳細が表示されます</p>
+              </div>
+          }
+        </div>
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
